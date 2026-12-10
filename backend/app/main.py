@@ -19,6 +19,7 @@ from .services.player import PlayerError, PlayerService
 from .services.playlists import PlaylistService
 from .services.display import DisplayService
 from .routes.display import router as display_router
+from .routes.controller import controller_router
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -89,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(media_router, dependencies=[Depends(authorize)])
     app.include_router(playlists_router, dependencies=[Depends(authorize)])
     app.include_router(display_router, dependencies=[Depends(authorize)])
+    app.include_router(controller_router, dependencies=[Depends(authorize)])
     return app
 
 

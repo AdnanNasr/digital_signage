@@ -15,6 +15,41 @@ class DashboardPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(dashboardProvider);
+    if (state.shutdownRequested) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Digital Signage')),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.power_settings_new, size: 48),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Gerät wird heruntergefahren',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Der Server hat den Befehl bestätigt. Die Verbindung wird beendet. '
+                    'Schalten Sie das Gerät vor Ort wieder ein, um es erneut zu verwenden.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton(
+                    onPressed: ref.read(dashboardProvider.notifier).disconnect,
+                    child: const Text('Zur Anmeldung'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     if (state.hasSession) return _SignedInDashboard(state: state);
     return Scaffold(
       appBar: AppBar(title: const Text('Digital Signage')),
@@ -463,6 +498,52 @@ class _ConnectionFormState extends ConsumerState<_ConnectionForm> {
   }
 }
 
+Future<void> _confirmShutdown(BuildContext context, WidgetRef ref) async {
+  final controller = ref.read(dashboardProvider.notifier);
+  final api = controller.api;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => Consumer(
+      builder: (context, ref, _) {
+        final state = ref.watch(dashboardProvider);
+        return AlertDialog(
+          icon: Icon(
+            Icons.warning_amber_rounded,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          title: const Text('Gerät wirklich herunterfahren?'),
+          content: const Text(
+            'Das gesamte Gerät wird ausgeschaltet. Die Wiedergabe wird beendet '
+            'und die Verbindung zur Weboberfläche wird getrennt.\n\n'
+            'Sie müssen das Gerät vor Ort wieder einschalten. '
+            'Nach der Bestätigung kann dieser Vorgang nicht rückgängig gemacht werden.',
+          ),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Abbrechen'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: state.connected && !state.busy && controller.api == api
+                  ? () => Navigator.pop(context, true)
+                  : null,
+              child: const Text('Jetzt herunterfahren'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (confirmed == true && context.mounted && controller.api == api) {
+    await controller.shutdown();
+  }
+}
+
 class _Overview extends ConsumerWidget {
   const _Overview({required this.state});
   final DashboardState state;
@@ -504,6 +585,20 @@ class _Overview extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 28),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+                onPressed: state.connected && !state.busy
+                    ? () => _confirmShutdown(context, ref)
+                    : null,
+                icon: const Icon(Icons.power_settings_new),
+                label: const Text('Gerät herunterfahren'),
+              ),
+            ),
+            const SizedBox(height: 20),
             if (state.error != null) ...[
               _ErrorNotice(message: state.error!),
               const SizedBox(height: 20),

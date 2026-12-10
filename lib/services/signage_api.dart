@@ -21,6 +21,18 @@ class SignageApi {
   final String token;
   final http.Client client;
 
+  Future<void> shutdown() async {
+    final success = _decode(
+      await _request(baseUrl.resolve('/system/shutdown'), method: 'POST'),
+      (data) => (data as Map<String, dynamic>)['success'] == true,
+    );
+    if (!success) {
+      throw const ApiException(
+        'Das Gerät konnte nicht heruntergefahren werden.',
+      );
+    }
+  }
+
   Future<PlayerStatus> status() async => _decode(
     await _request(baseUrl.resolve('/api/player/status')),
     (data) => PlayerStatus.fromJson(data as Map<String, dynamic>),

@@ -182,6 +182,28 @@ A short path for `SIGNAGE_RUNTIME_DIR` is preferable because of Unix socket path
 
 ## REST API
 
+### Remote Shutdown
+
+In **Übersicht**, select **Gerät herunterfahren**. The German warning explains
+that playback and the connection will stop and the device must be switched on
+again locally. **Abbrechen** cancels without sending a request;
+**Jetzt herunterfahren** sends an authenticated `POST /system/shutdown` without
+a request body. After the server confirms success, the dashboard stops polling
+and displays a shutdown notice. A lost connection alone is not treated as success.
+
+This endpoint is outside `/api/`. If Nginx currently forwards only `/api/` to
+FastAPI, add an exact location inside the existing server block:
+
+```nginx
+location = /system/shutdown {
+    proxy_pass http://127.0.0.1:8000;
+}
+```
+
+The backend's existing shutdown command requires the display user to have
+permission to run `sudo -n /usr/bin/systemctl --no-block poweroff`.
+Frontend tests mock this request and do not shut down a real device.
+
 All requests except `/api/health` require `Authorization: Bearer <password>`.
 
 | Method | Path | Function |
